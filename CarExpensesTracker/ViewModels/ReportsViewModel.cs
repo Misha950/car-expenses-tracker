@@ -34,7 +34,7 @@ public partial class ReportsViewModel : ViewModelBase
         Refresh();
     }
 
-    [RelayCommand]
+       [RelayCommand]
     private void Refresh()
     {
         var from = (FromDate ?? DateTime.Today).Date;
@@ -46,31 +46,41 @@ public partial class ReportsViewModel : ViewModelBase
             return;
         }
 
-        using var db = new AppDbContext();
-        db.Database.EnsureCreated();
-        var fuel = db.FuelRecords.ToList();
-        var service = db.ServiceRecords.ToList();
-        var other = db.OtherExpenses.ToList();
-
-        var categories = ReportService.GetCategoryTotals(fuel, service, other, from, to);
-        var months = ReportService.GetMonthlyTotals(fuel, service, other, from, to);
-        var total = ReportService.GrandTotal(fuel, service, other, from, to);
-
-        Summary = $"Разом за період: {total:N2} грн  (" +
-                  string.Join(", ", categories.Select(c => $"{c.Category}: {c.Total:N2}")) + ")";
-
-        CategorySeries = categories
-            .Select(c => (ISeries)new PieSeries<decimal> { Name = c.Category, Values = new[] { c.Total } })
-            .ToArray();
-
-        MonthSeries = new ISeries[]
+        try
         {
-            new ColumnSeries<decimal> { Name = "Витрати, грн", Values = months.Select(m => m.Total).ToArray() }
-        };
+            using var db = new AppDbContext();
+            db.Database.EnsureCreated();
+            var fuel = db.FuelRecords.ToList();
+            var service = db.ServiceRecords.ToList();
+            var other = db.OtherExpenses.ToList();
 
-        MonthXAxes = new[]
+            var categories = ReportService.GetCategoryTotals(fuel, service, other, from, to);
+            var months = ReportService.GetMonthlyTotals(fuel, service, other, from, to);
+            var total = ReportService.GrandTotal(fuel, service, other, from, to);
+
+            Summary = $"Разом за період: {total:N2} грн  (" +
+                      string.Join(", ", categories.Select(c => $"{c.Category}: {c.Total:N2}")) + ")";
+
+            CategorySeries = categories
+                .Select(c => (ISeries)new PieSeries<decimal> { Name = c.Category, Values = new[] { c.Total } })
+                .ToArray();
+
+            MonthSeries = new ISeries[]
+            {
+                new ColumnSeries<decimal> { Name = "Витрати, грн", Values = months.Select(m => m.Total).ToArray() }
+            };
+
+            MonthXAxes = new[]
+            {
+                new Axis { Labels = months.Select(m => $"{m.Month:00}.{m.Year}").ToArray() }
+            };
+
+            LogService.Info($"Сформовано звіт {from:dd.MM.yyyy}–{to:dd.MM.yyyy}: {total} грн");
+        }
+        catch (Exception ex)
         {
-            new Axis { Labels = months.Select(m => $"{m.Month:00}.{m.Year}").ToArray() }
-        };
+            Summary = "Не вдалося сформувати звіт";
+            LogService.Info($"Помилка формування звіту: {ex.Message}");
+        }
     }
 }

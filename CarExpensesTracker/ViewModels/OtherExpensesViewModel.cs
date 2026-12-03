@@ -78,13 +78,21 @@ public partial class OtherExpensesViewModel : ViewModelBase
 
     private void LoadRecords()
     {
-        using var db = new AppDbContext();
-        db.Database.EnsureCreated();
-
-        Rows.Clear();
-        foreach (var record in db.OtherExpenses.OrderByDescending(r => r.Date).ToList())
+        try
         {
-            Rows.Add(new OtherExpenseRow(record, this));
+            using var db = new AppDbContext();
+            db.Database.EnsureCreated();
+
+            Rows.Clear();
+            foreach (var record in db.OtherExpenses.OrderByDescending(r => r.Date).ToList())
+            {
+                Rows.Add(new OtherExpenseRow(record, this));
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося завантажити список";
+            LogService.Info($"Помилка завантаження витрат: {ex.Message}");
         }
     }
 
@@ -111,18 +119,27 @@ public partial class OtherExpensesViewModel : ViewModelBase
         NewComment = row.Record.Comment;
     }
 
-    public void Delete(OtherExpenseRow row)
+       public void Delete(OtherExpenseRow row)
     {
-        using (var db = new AppDbContext())
+        try
         {
-            db.Database.EnsureCreated();
-            var record = db.OtherExpenses.Find(row.Record.Id);
-            if (record is not null)
+            using (var db = new AppDbContext())
             {
-                db.OtherExpenses.Remove(record);
-                db.SaveChanges();
-                LogService.Info($"Видалено витрату {record.Type}: {record.Amount} грн");
+                db.Database.EnsureCreated();
+                var record = db.OtherExpenses.Find(row.Record.Id);
+                if (record is not null)
+                {
+                    db.OtherExpenses.Remove(record);
+                    db.SaveChanges();
+                    LogService.Info($"Видалено витрату {record.Type}: {record.Amount} грн");
+                }
             }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося видалити запис";
+            LogService.Info($"Помилка видалення витрати: {ex.Message}");
+            return;
         }
 
         if (_editingRow?.Record.Id == row.Record.Id)
@@ -136,7 +153,7 @@ public partial class OtherExpensesViewModel : ViewModelBase
     [RelayCommand]
     private void CancelEdit() => ClearForm();
 
-    [RelayCommand]
+        [RelayCommand]
     private void Save()
     {
         ErrorMessage = string.Empty;
@@ -154,38 +171,47 @@ public partial class OtherExpensesViewModel : ViewModelBase
             return;
         }
 
-        using (var db = new AppDbContext())
+        try
         {
-            db.Database.EnsureCreated();
-
-            if (_editingRow is null)
+            using (var db = new AppDbContext())
             {
-                var record = new OtherExpense
-                {
-                    Date = NewDate ?? DateTime.Today,
-                    Type = NewType,
-                    Amount = amount,
-                    Comment = NewComment.Trim()
-                };
+                db.Database.EnsureCreated();
 
-                db.OtherExpenses.Add(record);
-                db.SaveChanges();
-                LogService.Info($"Додано витрату {record.Type}: {record.Amount} грн");
-            }
-            else
-            {
-                var record = db.OtherExpenses.Find(_editingRow.Record.Id);
-                if (record is not null)
+                if (_editingRow is null)
                 {
-                    record.Date = NewDate ?? DateTime.Today;
-                    record.Type = NewType;
-                    record.Amount = amount;
-                    record.Comment = NewComment.Trim();
+                    var record = new OtherExpense
+                    {
+                        Date = NewDate ?? DateTime.Today,
+                        Type = NewType,
+                        Amount = amount,
+                        Comment = NewComment.Trim()
+                    };
 
+                    db.OtherExpenses.Add(record);
                     db.SaveChanges();
-                    LogService.Info($"Змінено витрату {record.Type}: {record.Amount} грн");
+                    LogService.Info($"Додано витрату {record.Type}: {record.Amount} грн");
+                }
+                else
+                {
+                    var record = db.OtherExpenses.Find(_editingRow.Record.Id);
+                    if (record is not null)
+                    {
+                        record.Date = NewDate ?? DateTime.Today;
+                        record.Type = NewType;
+                        record.Amount = amount;
+                        record.Comment = NewComment.Trim();
+
+                        db.SaveChanges();
+                        LogService.Info($"Змінено витрату {record.Type}: {record.Amount} грн");
+                    }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося зберегти запис";
+            LogService.Info($"Помилка збереження витрати: {ex.Message}");
+            return;
         }
 
         ClearForm();

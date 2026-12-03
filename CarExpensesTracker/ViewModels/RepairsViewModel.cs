@@ -88,13 +88,21 @@ public partial class RepairsViewModel : ViewModelBase
 
     private void LoadRecords()
     {
-        using var db = new AppDbContext();
-        db.Database.EnsureCreated();
-
-        Rows.Clear();
-        foreach (var record in db.ServiceRecords.OrderByDescending(r => r.Date).ToList())
+        try
         {
-            Rows.Add(new RepairRow(record, this));
+            using var db = new AppDbContext();
+            db.Database.EnsureCreated();
+
+            Rows.Clear();
+            foreach (var record in db.ServiceRecords.OrderByDescending(r => r.Date).ToList())
+            {
+                Rows.Add(new RepairRow(record, this));
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося завантажити список";
+            LogService.Info($"Помилка завантаження ремонтів: {ex.Message}");
         }
     }
 
@@ -125,18 +133,27 @@ public partial class RepairsViewModel : ViewModelBase
         NewNextServiceDate = row.Record.NextServiceDate;
     }
 
-    public void Delete(RepairRow row)
+        public void Delete(RepairRow row)
     {
-        using (var db = new AppDbContext())
+        try
         {
-            db.Database.EnsureCreated();
-            var record = db.ServiceRecords.Find(row.Record.Id);
-            if (record is not null)
+            using (var db = new AppDbContext())
             {
-                db.ServiceRecords.Remove(record);
-                db.SaveChanges();
-                LogService.Info($"Видалено {record.Type}: {record.Description}, {record.Cost} грн");
+                db.Database.EnsureCreated();
+                var record = db.ServiceRecords.Find(row.Record.Id);
+                if (record is not null)
+                {
+                    db.ServiceRecords.Remove(record);
+                    db.SaveChanges();
+                    LogService.Info($"Видалено {record.Type}: {record.Description}, {record.Cost} грн");
+                }
             }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося видалити запис";
+            LogService.Info($"Помилка видалення ремонту: {ex.Message}");
+            return;
         }
 
         if (_editingRow?.Record.Id == row.Record.Id)
@@ -150,7 +167,7 @@ public partial class RepairsViewModel : ViewModelBase
     [RelayCommand]
     private void CancelEdit() => ClearForm();
 
-    [RelayCommand]
+        [RelayCommand]
     private void Save()
     {
         ErrorMessage = string.Empty;
@@ -174,42 +191,51 @@ public partial class RepairsViewModel : ViewModelBase
             return;
         }
 
-        using (var db = new AppDbContext())
+        try
         {
-            db.Database.EnsureCreated();
-
-            if (_editingRow is null)
+            using (var db = new AppDbContext())
             {
-                var record = new ServiceRecord
-                {
-                    Date = NewDate ?? DateTime.Today,
-                    Type = NewType,
-                    Description = NewDescription.Trim(),
-                    Cost = cost,
-                    Mileage = mileage,
-                    NextServiceDate = NewNextServiceDate
-                };
+                db.Database.EnsureCreated();
 
-                db.ServiceRecords.Add(record);
-                db.SaveChanges();
-                LogService.Info($"Додано {record.Type}: {record.Description}, {record.Cost} грн, пробіг {record.Mileage}");
-            }
-            else
-            {
-                var record = db.ServiceRecords.Find(_editingRow.Record.Id);
-                if (record is not null)
+                if (_editingRow is null)
                 {
-                    record.Date = NewDate ?? DateTime.Today;
-                    record.Type = NewType;
-                    record.Description = NewDescription.Trim();
-                    record.Cost = cost;
-                    record.Mileage = mileage;
-                    record.NextServiceDate = NewNextServiceDate;
+                    var record = new ServiceRecord
+                    {
+                        Date = NewDate ?? DateTime.Today,
+                        Type = NewType,
+                        Description = NewDescription.Trim(),
+                        Cost = cost,
+                        Mileage = mileage,
+                        NextServiceDate = NewNextServiceDate
+                    };
 
+                    db.ServiceRecords.Add(record);
                     db.SaveChanges();
-                    LogService.Info($"Змінено {record.Type}: {record.Description}, {record.Cost} грн, пробіг {record.Mileage}");
+                    LogService.Info($"Додано {record.Type}: {record.Description}, {record.Cost} грн, пробіг {record.Mileage}");
+                }
+                else
+                {
+                    var record = db.ServiceRecords.Find(_editingRow.Record.Id);
+                    if (record is not null)
+                    {
+                        record.Date = NewDate ?? DateTime.Today;
+                        record.Type = NewType;
+                        record.Description = NewDescription.Trim();
+                        record.Cost = cost;
+                        record.Mileage = mileage;
+                        record.NextServiceDate = NewNextServiceDate;
+
+                        db.SaveChanges();
+                        LogService.Info($"Змінено {record.Type}: {record.Description}, {record.Cost} грн, пробіг {record.Mileage}");
+                    }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = "Не вдалося зберегти запис";
+            LogService.Info($"Помилка збереження ремонту: {ex.Message}");
+            return;
         }
 
         ClearForm();
