@@ -89,6 +89,10 @@ car-expenses-tracker.sln
 | [data-model.md](docs/data-model.md) | Модель даних (ER-діаграма) |
 | [solution-structure.md](docs/solution-structure.md) | Структура рішення |
 | [team.md](docs/team.md) | Команда та відповідальність |
+| [scenarios.md](docs/scenarios.md) | Основні сценарії використання |
+| [decisions.md](docs/decisions.md) | Ключові технічні рішення |
+| [testing.md](docs/testing.md) | Стратегія тестування |
+| [security.md](docs/security.md) | Базова перевірка безпеки |
 
 ## Стан проєкту
 
